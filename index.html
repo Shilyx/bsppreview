@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="dark">
+	<title>CS 地图预览器 · GoldSrc BSP</title>
+	<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232f81f7'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='15'%20fill='none'%20stroke='%23fff'%20stroke-width='4'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='4'%20fill='%23fff'/%3E%3Cpath%20d='M32%208v11M32%2045v11M8%2032h11M45%2032h11'%20stroke='%23fff'%20stroke-width='4'%20stroke-linecap='round'/%3E%3C/svg%3E">
+	<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+	<div id="app">
+		<header class="topbar">
+			<div class="brand">
+				<div class="brand-logo">
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+						<circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="1.6"></circle>
+						<circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+						<path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+					</svg>
+				</div>
+				<div class="brand-text">
+					<strong>CS 地图预览器</strong>
+					<span>GoldSrc BSP v30 直读</span>
+				</div>
+			</div>
+
+			<div class="top-actions">
+				<button type="button" id="btnOpenFiles" class="btn primary">
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+					打开地图 / WAD
+				</button>
+				<button type="button" id="btnOpenFolder" class="btn">
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h4l2 2h6A2.5 2.5 0 0 1 20.5 9.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="M3.5 10.5h17" stroke="currentColor" stroke-width="1.6"></path></svg>
+					打开文件夹
+				</button>
+			</div>
+
+			<div class="top-status">
+				<span id="topMapName">未载入地图</span>
+				<span id="topMapMeta">拖入 .bsp 或选择 cstrike 文件夹开始</span>
+			</div>
+
+			<div class="top-right">
+				<div class="segmented" id="viewSwitch" title="切换相机模式">
+					<button type="button" data-view="fly" class="active">漫游</button>
+					<button type="button" data-view="orbit">环绕</button>
+				</div>
+			</div>
+		</header>
+
+		<div class="workspace">
+			<aside class="sidebar">
+				<nav class="tabs" role="tablist">
+					<button type="button" class="tab active" data-tab="maps" role="tab">地图库</button>
+					<button type="button" class="tab" data-tab="info" role="tab">信息</button>
+					<button type="button" class="tab" data-tab="entities" role="tab">实体</button>
+				</nav>
+
+				<div class="tab-panels">
+					<section id="tab-maps" class="tab-panel active" role="tabpanel">
+						<div class="panel-tools">
+							<input id="mapSearch" class="search-input" type="search" placeholder="搜索地图…" autocomplete="off">
+						</div>
+						<div id="mapList" class="map-list"></div>
+						<div class="resource-box">
+							<div class="resource-head">
+								<span>WAD 资源</span>
+								<span id="wadCount" class="resource-count">0</span>
+							</div>
+							<div id="wadList" class="wad-list"></div>
+							<button type="button" id="btnAddWad" class="btn small block">添加 WAD…</button>
+						</div>
+					</section>
+
+					<section id="tab-info" class="tab-panel" role="tabpanel">
+						<div id="mapInfo" class="info-scroll">
+							<div class="empty-note">载入地图后显示地图统计、worldspawn 信息和缺失资源提示。</div>
+						</div>
+					</section>
+
+					<section id="tab-entities" class="tab-panel" role="tabpanel">
+						<div class="panel-tools">
+							<input id="entitySearch" class="search-input" type="search" placeholder="过滤实体名 / targetname…" autocomplete="off">
+						</div>
+						<div id="entityList" class="entity-scroll">
+							<div class="empty-note">载入地图后显示实体列表。</div>
+						</div>
+					</section>
+				</div>
+			</aside>
+
+			<main id="viewport" class="viewport mode-fly">
+				<div class="view-toolbar">
+					<button type="button" id="btnFit" class="tool-btn" title="复位视角">
+						<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4H5.8A1.8 1.8 0 0 0 4 5.8V9M15 4h3.2A1.8 1.8 0 0 1 20 5.8V9M9 20H5.8A1.8 1.8 0 0 1 4 18.2V15M15 20h3.2a1.8 1.8 0 0 0 1.8-1.8V15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>
+						<span>复位</span>
+					</button>
+					<div class="chips">
+						<label class="chip"><input type="checkbox" id="optTextures" checked><span>纹理</span></label>
+						<label class="chip"><input type="checkbox" id="optLighting" checked><span>光照</span></label>
+						<label class="chip"><input type="checkbox" id="optWireframe"><span>线框</span></label>
+						<label class="chip"><input type="checkbox" id="optMarkers" checked><span>标记</span></label>
+						<label class="chip"><input type="checkbox" id="optZones"><span>区域</span></label>
+						<label class="chip"><input type="checkbox" id="optCeilings" checked><span>顶面</span></label>
+					</div>
+				</div>
+
+				<div id="warnBar" class="warn-bar hidden"></div>
+
+				<div id="emptyState" class="empty-state">
+					<div class="empty-card">
+						<div class="empty-icon">
+							<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+								<path d="M10 18.5 32 7l22 11.5v27L32 57 10 45.5v-27Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>
+								<path d="M10 18.5 32 30l22-11.5M32 30v27" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>
+								<path d="M25 36.5 32 41l7-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+							</svg>
+						</div>
+						<h1>拖入 CS 地图开始预览</h1>
+						<p>直接读取 GoldSrc BSP v30。可同时拖入 WAD 获得完整纹理；选择包含 <code>maps</code> 与 WAD 的文件夹会自动关联全部资源。</p>
+						<div class="empty-actions">
+							<button type="button" id="btnEmptyFiles" class="btn primary">选择 BSP 文件</button>
+							<button type="button" id="btnEmptyFolder" class="btn">选择 cstrike 文件夹</button>
+						</div>
+						<div class="empty-tips">
+							<span>支持 .bsp / .wad</span>
+							<span>纹理缺失时显示占位棋盘格</span>
+						</div>
+					</div>
+				</div>
+
+				<div id="loadingOverlay" class="loading-overlay hidden">
+					<div class="loading-card">
+						<div class="spinner"></div>
+						<div id="loadingText" class="loading-text">正在载入…</div>
+						<div class="progress"><div id="loadingBar"></div></div>
+					</div>
+				</div>
+
+				<div id="dropOverlay" class="drop-overlay hidden">
+					<div class="drop-card">
+						<div class="drop-icon">
+							<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+						</div>
+						<strong>松开以载入</strong>
+						<span>.bsp / .wad / 文件夹</span>
+					</div>
+				</div>
+
+				<div class="hint-bar">
+					<span id="hintText">WASD 移动 · 空格/C 升降 · Shift 加速 · 拖动转向 · 点击锁定鼠标</span>
+					<span id="statusText" class="status-text"></span>
+				</div>
+
+				<div id="toastHost" class="toast-host"></div>
+			</main>
+		</div>
+	</div>
+
+	<input id="filePicker" type="file" accept=".bsp,.wad" multiple hidden>
+	<input id="dirPicker" type="file" webkitdirectory multiple hidden>
+	<input id="wadPicker" type="file" accept=".wad" multiple hidden>
+
+	<noscript>需要启用 JavaScript 才能预览地图。</noscript>
+
+	<script src="js/three.min.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/bsp.js"></script>
+	<script src="js/wad.js"></script>
+	<script src="js/textures.js"></script>
+	<script src="js/scene.js"></script>
+	<script src="js/controls.js"></script>
+	<script src="js/app.js"></script>
+</body>
+</html>
